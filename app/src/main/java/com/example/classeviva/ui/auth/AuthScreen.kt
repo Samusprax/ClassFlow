@@ -1,11 +1,14 @@
 package com.example.classeviva.ui.auth.auth
 
 import com.example.classeviva.api.executeLogin
+import com.example.classeviva.data.saveCredentials
+import com.example.classeviva.data.SavedCredentials
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -19,6 +22,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
     var loginResult by remember { mutableStateOf<String?>(null) }
 
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -38,7 +42,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Campo Username / UID
             OutlinedTextField(
@@ -75,6 +79,13 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                         val result = executeLogin(username, password)
 
                         if (result.success) {
+                            // Salva le credenziali per il login automatico al prossimo avvio
+                            context.saveCredentials(
+                                SavedCredentials(
+                                    username = username,
+                                    password = password
+                                )
+                            )
                             onLoginSuccess()
                         } else {
                             loginResult = result.errorMessage ?: "Errore: Credenziali errate o problema di rete."

@@ -33,19 +33,22 @@ private fun randomString(length: Int): String {
     return List(length) { chars.random() }.joinToString("")
 }
 
-//Client HTTP
+// Store cookie a livello di file (per poterlo svuotare al logout)
+private val cookieStore = mutableMapOf<String, MutableList<Cookie>>()
+
+private val cookieJar = object : CookieJar {
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        cookieStore[url.host] = cookies.toMutableList()
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        return cookieStore[url.host] ?: emptyList()
+    }
+}
+
+// Client HTTP con persistenza cookie e header anti-403
 private val okHttpClient = OkHttpClient.Builder()
-    .cookieJar(object : CookieJar {
-        private val store = mutableMapOf<String, MutableList<Cookie>>()
-
-        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-            store[url.host] = cookies.toMutableList()
-        }
-
-        override fun loadForRequest(url: HttpUrl): List<Cookie> {
-            return store[url.host] ?: emptyList()
-        }
-    })
+    .cookieJar(cookieJar)
     .addInterceptor(Interceptor { chain ->
         val request = chain.request()
         val url = request.url
@@ -82,6 +85,11 @@ private val authRetrofit = Retrofit.Builder()
 
 val authApi = authRetrofit.create(AuthApi::class.java)
 
+// Cancella tutti i cookie di sessione (PHPSESSID, webidentity, webrole, ...)
+fun clearSession() {
+    cookieStore.clear()
+}
+
 // API
 interface AuthApi {
     @FormUrlEncoded
@@ -89,10 +97,7 @@ interface AuthApi {
     suspend fun login(
         @Query("a") action: String = "aLoginPwd",
         @Field("uid") username: String,
-        @Field("pwd") password: String,
-        @Field("cid") schoolCode: String = "",
-        @Field("pin") pin: String = "",
-        @Field("target") target: String = ""
+        @Field("pwd") password: String
     ): Response<JsonObject>
 }
 
@@ -110,16 +115,12 @@ data class LoginResult(
 //Funzione di login
 suspend fun executeLogin(
     username: String,
-    password: String,
-    schoolCode: String = "",
-    pin: String = ""
+    password: String
 ): LoginResult {
     return try {
         val response = authApi.login(
             username = username,
-            password = password,
-            schoolCode = schoolCode,
-            pin = pin
+            password = password
         )
 
         if (!response.isSuccessful) {

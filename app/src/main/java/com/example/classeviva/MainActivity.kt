@@ -1,62 +1,35 @@
 package com.example.classeviva
 
+import com.example.classeviva.api.clearSession
+import com.example.classeviva.api.executeLogin
+import com.example.classeviva.data.clearCredentials
+import com.example.classeviva.data.isLoggedInStored
+import com.example.classeviva.data.loadCredentials
+import com.example.classeviva.data.setLoggedIn
 import com.example.classeviva.ui.homework.HomeworkScreen
-import com.example.classeviva.data.Homework
 import com.example.classeviva.ui.auth.auth.LoginScreen
+import com.example.classeviva.ui.theme.ClassevivaTheme
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.classeviva.ui.theme.ClassevivaTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.*
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.offset
-
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,36 +38,98 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ClassevivaTheme {
-                // Variabile di stato per decidere quale schermata mostrare
-                // true = mostra il login, false = mostra i compiti
-                var isLoggedIn by remember { mutableStateOf(false) }
-
-                if (!isLoggedIn) {
-                    // Mostra la schermata di login.
-                    // Quando il login ha successo, cambi lo stato a true.
-                    LoginScreen(
-                        onLoginSuccess = {
-                            isLoggedIn = true
-                        }
-                    )
-                } else {
-                    // Mostra la schermata dei compiti dopo il login
-                    HomeworkScreen()
-                }
+                RootScreen()
             }
         }
     }
 }
 
-
-
-
-
-@Preview(showBackground = true)
 @Composable
-fun HomeworkScreenPreview() {
-    ClassevivaTheme {
-        HomeworkScreen()
+fun RootScreen() {
+    var isLoggedIn by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(true) }
+    var autoLoginAttempted by remember { mutableStateOf(false) }
+
+    val coroutineScope = rememberCoroutineScope()
+    val context: Context = LocalContext.current
+
+    // Controllo all'avvio se c'è una sessione salvata e prova il login automatico
+    if (!autoLoginAttempted) {
+        autoLoginAttempted = true
+        coroutineScope.launch {
+            try {
+                val storedLoggedIn = context.isLoggedInStored()
+                if (storedLoggedIn) {
+                    val creds = context.loadCredentials()
+                    if (creds != null) {
+                        val result = executeLogin(
+                            username = creds.username,
+                            password = creds.password
+                        )
+                        if (result.success) {
+                            isLoggedIn = true
+                        } else {
+                            // Sessione scaduta o non valida: cancella e mostra login
+                            context.clearCredentials()
+                            clearSession()
+                            isLoggedIn = false
+                        }
+                    } else {
+                        isLoggedIn = false
+                    }
+                } else {
+                    isLoggedIn = false
+                }
+            } catch (e: Exception) {
+                isLoggedIn = false
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    if (isLoading) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Caricamento...",
+                    style = MaterialTheme.typography.headlineMedium
+                )
+            }
+        }
+    } else if (!isLoggedIn) {
+        LoginScreen(
+            onLoginSuccess = {
+                isLoggedIn = true
+                coroutineScope.launch {
+                    context.setLoggedIn(true)
+                }
+            }
+        )
+    } else {
+        HomeworkScreen(
+            onLogout = {
+                isLoggedIn = false
+                coroutineScope.launch {
+                    context.setLoggedIn(false)
+                    context.clearCredentials()
+                }
+                clearSession()
+            }
+        )
     }
 }
 
+@Preview(showBackground = true)
+@Composable
+fun RootScreenPreview() {
+    ClassevivaTheme {
+        RootScreen()
+    }
+}
