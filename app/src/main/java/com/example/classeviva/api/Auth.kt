@@ -1,11 +1,12 @@
 package com.example.classeviva.api
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Interceptor
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -13,129 +14,204 @@ import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.POST
 import retrofit2.http.Query
+import kotlin.random.Random
 
+const val auth_url = "https://web.spaggiari.eu/auth-p7/app/default/AuthApi4.php?a=aLoginPwd"
 
-data class LoginResponse(
-    val time: String,
-    val data: LoginData,
-    val error: List<Any>,
-    val api: ApiInfo
+// Header che imitano un browser
+private val SPOOF_HEADERS = mapOf(
+    "User-Agent" to "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:157.0) Gecko/20100101 Firefox/157.0",
+    "Accept" to "*/*",
+    "Accept-Language" to "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Origin" to "https://web.spaggiari.eu",
+    "Referer" to "https://web.spaggiari.eu/home/app/default/login.php?target=atv&mode=",
+    "X-Requested-With" to "XMLHttpRequest"
 )
 
-data class LoginData(
-    val auth: AuthInfo,
-    val pfolio: Boolean
-)
-
-data class AuthInfo(
-    val verified: Boolean,
-    val loggedIn: Boolean,
-    val actionRequested: String?,
-    val hints: List<Any>,
-    val errors: List<Any>,
-    val accountInfo: AccountInfo?,
-    val redirects: List<Any>,
-    val aMode: String?,
-    val mMode: String?,
-    val errCod: List<Any>
-)
-
-data class AccountInfo(
-    val type: String,
-    val id: Int,
-    val cognome: String,
-    val nome: String,
-    val cid: String
-)
-
-data class ApiInfo(
-    val env: String,
-    val AuthSpa: AuthSpaInfo
-)
-
-data class AuthSpaInfo(
-    val version: String
-)
-
-
-interface AuthService {
-    @FormUrlEncoded
-    @POST("auth-p7/app/default/AuthApi4.php")
-    suspend fun login(
-        @Query("a") action: String = "aLoginPwd",
-        @Field("uid") uid: String,
-        @Field("pwd") pwd: String,
-        @Field("cid") cid: String = "",
-        @Field("pin") pin: String = "",
-        @Field("target") target: String = ""
-    ): Response<LoginResponse>
+private fun randomString(length: Int): String {
+    val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+    return List(length) { chars.random() }.joinToString("")
 }
 
-private val cookieJar = object : CookieJar {
-    private val cookieStore = mutableMapOf<String, MutableList<Cookie>>()
-
-    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        cookieStore[url.host] = cookies.toMutableList()
-    }
-
-    override fun loadForRequest(url: HttpUrl): List<Cookie> {
-        return cookieStore[url.host] ?: emptyList()
-    }
-}
-
+//Client HTTP
 private val okHttpClient = OkHttpClient.Builder()
-    .cookieJar(cookieJar)
+    .cookieJar(object : CookieJar {
+        private val store = mutableMapOf<String, MutableList<Cookie>>()
+
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            store[url.host] = cookies.toMutableList()
+        }
+
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            return store[url.host] ?: emptyList()
+        }
+    })
+    .addInterceptor(Interceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+
+        val builder = request.newBuilder()
+        SPOOF_HEADERS.forEach { (key, value) ->
+            builder.header(key, value)
+        }
+
+        // Se il dominio è di Spaggiari e non c'è già PHPSESSID, iniettane uno casuale
+        if (url.host.contains("spaggiari.eu")) {
+            val existingCookie = request.header("Cookie") ?: ""
+            if (!existingCookie.contains("PHPSESSID")) {
+                val sid = randomString(32)
+                val newCookie = if (existingCookie.isNotBlank()) {
+                    "$existingCookie; PHPSESSID=$sid; webrole=gen"
+                } else {
+                    "PHPSESSID=$sid; webrole=gen"
+                }
+                builder.header("Cookie", newCookie)
+            }
+        }
+
+        chain.proceed(builder.build())
+    })
     .build()
 
-private val retrofit = Retrofit.Builder()
+//Retrofit
+private val authRetrofit = Retrofit.Builder()
     .baseUrl("https://web.spaggiari.eu/")
     .client(okHttpClient)
     .addConverterFactory(GsonConverterFactory.create())
     .build()
 
-private val authService = retrofit.create(AuthService::class.java)
+val authApi = authRetrofit.create(AuthApi::class.java)
 
+// API
+interface AuthApi {
+    @FormUrlEncoded
+    @POST("auth-p7/app/default/AuthApi4.php")
+    suspend fun login(
+        @Query("a") action: String = "aLoginPwd",
+        @Field("uid") username: String,
+        @Field("pwd") password: String,
+        @Field("cid") schoolCode: String = "",
+        @Field("pin") pin: String = "",
+        @Field("target") target: String = ""
+    ): Response<JsonObject>
+}
 
+// Risultato
+data class LoginResult(
+    val success: Boolean,
+    val loggedIn: Boolean,
+    val verified: Boolean,
+    val actionRequested: String?,
+    val errorMessage: String?,
+    val accountId: Int?,
+    val accountName: String?
+)
+
+//Funzione di login
 suspend fun executeLogin(
     username: String,
     password: String,
     schoolCode: String = "",
     pin: String = ""
-): String? {
-    return withContext(Dispatchers.IO) {
-        return@withContext try {
-            val response = authService.login(
-                uid = username,
-                pwd = password,
-                cid = schoolCode,
-                pin = pin
+): LoginResult {
+    return try {
+        val response = authApi.login(
+            username = username,
+            password = password,
+            schoolCode = schoolCode,
+            pin = pin
+        )
+
+        if (!response.isSuccessful) {
+            LoginResult(
+                success = false,
+                loggedIn = false,
+                verified = false,
+                actionRequested = null,
+                errorMessage = "Errore HTTP ${response.code()}",
+                accountId = null,
+                accountName = null
+            )
+        } else {
+            val json = response.body() ?: return LoginResult(
+                success = false,
+                loggedIn = false,
+                verified = false,
+                actionRequested = null,
+                errorMessage = "Risposta vuota",
+                accountId = null,
+                accountName = null
             )
 
-            if (!response.isSuccessful) {
-                null
-            } else {
-                val body = response.body() ?: return@withContext null
-                val auth = body.data.auth
+            val data = json.getAsJsonObject("data")
+            val auth = data.getAsJsonObject("auth")
 
-                when {
-                    auth.loggedIn -> {
-                        "ok"
-                    }
+            val loggedIn = auth.get("loggedIn").asBoolean
+            val verified = auth.get("verified").asBoolean
+            val actionRequested = if (auth.has("actionRequested")) auth.get("actionRequested").asString else null
+            val errors = if (auth.has("errors")) auth.getAsJsonArray("errors") else null
 
-                    auth.verified && !auth.loggedIn -> {
-                        null
-                    }
+            val errorMessage = if (errors != null && errors.size() > 0) errors[0].asString else null
 
-                    auth.actionRequested == "changePasswordDialog" -> {
-                        // Password scaduta
-                        null
-                    }
+            val accountInfo = if (auth.has("accountInfo")) auth.getAsJsonObject("accountInfo") else null
+            val accountId = if (accountInfo != null && accountInfo.has("id")) accountInfo.get("id").asInt else null
+            val accountName = if (accountInfo != null) {
+                val nome = if (accountInfo.has("nome")) accountInfo.get("nome").asString else ""
+                val cognome = if (accountInfo.has("cognome")) accountInfo.get("cognome").asString else ""
+                if (nome.isNotBlank() || cognome.isNotBlank()) "$nome $cognome".trim() else null
+            } else null
 
-                    else -> null
-                }
+            when {
+                loggedIn -> LoginResult(
+                    success = true,
+                    loggedIn = true,
+                    verified = verified,
+                    actionRequested = actionRequested,
+                    errorMessage = null,
+                    accountId = accountId,
+                    accountName = accountName
+                )
+
+                verified && !loggedIn -> LoginResult(
+                    success = false,
+                    loggedIn = false,
+                    verified = true,
+                    actionRequested = actionRequested,
+                    errorMessage = "Più account trovati: scegline uno",
+                    accountId = null,
+                    accountName = null
+                )
+
+                actionRequested == "changePasswordDialog" -> LoginResult(
+                    success = false,
+                    loggedIn = false,
+                    verified = verified,
+                    actionRequested = actionRequested,
+                    errorMessage = "Password scaduta",
+                    accountId = null,
+                    accountName = null
+                )
+
+                else -> LoginResult(
+                    success = false,
+                    loggedIn = false,
+                    verified = verified,
+                    actionRequested = actionRequested,
+                    errorMessage = errorMessage ?: "Credenziali errate",
+                    accountId = null,
+                    accountName = null
+                )
             }
-        } catch (e: Exception) {
-            null
         }
+    } catch (e: Exception) {
+        LoginResult(
+            success = false,
+            loggedIn = false,
+            verified = false,
+            actionRequested = null,
+            errorMessage = "Errore di rete: ${e.message}",
+            accountId = null,
+            accountName = null
+        )
     }
 }

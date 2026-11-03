@@ -74,10 +74,10 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                         // Chiamata reale alla funzione di rete
                         val result = executeLogin(username, password)
 
-                        if (result != null) {
+                        if (result.success) {
                             onLoginSuccess()
                         } else {
-                            loginResult = "Errore: Credenziali errate o problema di rete."
+                            loginResult = result.errorMessage ?: "Errore: Credenziali errate o problema di rete."
                         }
 
                         isLoading = false
