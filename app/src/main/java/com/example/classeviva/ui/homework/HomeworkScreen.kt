@@ -17,11 +17,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.classeviva.data.homeworkList
+import com.example.classeviva.data.Homework
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeworkScreen(onLogout: () -> Unit = {}) {
+fun HomeworkScreen(
+    homeworks: List<Homework> = emptyList(),
+    onLogout: () -> Unit = {}
+) {
 
 // prime 3 scritte
 
@@ -30,11 +33,7 @@ fun HomeworkScreen(onLogout: () -> Unit = {}) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Study space", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "Your homework, all in one place",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text("Homework", style = MaterialTheme.typography.titleLarge)
                     }
                 },
                 actions = {
@@ -59,10 +58,20 @@ fun HomeworkScreen(onLogout: () -> Unit = {}) {
                 )
             }
 
-            items(homeworkList) { task ->
+            items(homeworks) { task ->
                 HomeworkCard(
                     task = task,
                 )
+            }
+
+            if (homeworks.isEmpty()) {
+                item {
+                    Text(
+                        "Nessun compito trovato",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             item {

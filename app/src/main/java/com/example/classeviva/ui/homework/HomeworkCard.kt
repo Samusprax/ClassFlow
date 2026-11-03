@@ -86,13 +86,6 @@ fun HomeworkCard(task: Homework) {
                             showDetails = true
                         })
                     )
-                    DropdownMenuItem(
-                        text = { Text("View details2") },
-                        onClick = ({
-                            menuExpanded = false
-                            showDetails = true
-                        })
-                    )
                 }
             }
         }
