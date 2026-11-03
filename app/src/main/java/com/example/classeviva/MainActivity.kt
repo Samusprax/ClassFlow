@@ -2,6 +2,7 @@ package com.example.classeviva
 
 import com.example.classeviva.ui.homework.HomeworkScreen
 import com.example.classeviva.data.Homework
+import com.example.classeviva.ui.auth.auth.LoginScreen
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,12 +65,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ClassevivaTheme {
-                HomeworkScreen()
+                // Variabile di stato per decidere quale schermata mostrare
+                // true = mostra il login, false = mostra i compiti
+                var isLoggedIn by remember { mutableStateOf(false) }
+
+                if (!isLoggedIn) {
+                    // Mostra la schermata di login.
+                    // Quando il login ha successo, cambi lo stato a true.
+                    LoginScreen(
+                        onLoginSuccess = {
+                            isLoggedIn = true
+                        }
+                    )
+                } else {
+                    // Mostra la schermata dei compiti dopo il login
+                    HomeworkScreen()
+                }
             }
         }
     }
 }
-
 
 
 
