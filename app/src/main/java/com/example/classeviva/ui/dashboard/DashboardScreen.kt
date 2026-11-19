@@ -48,11 +48,11 @@ import com.example.classeviva.ui.theme.ClassevivaTheme
 import java.util.Locale
 
 @Composable
-fun DashboardScreen() {
-    val tasks = remember { homeworkList.sortedBy { it.evtDatetimeBegin } }
-    val subjects = remember { homeworkList.mapNotNull { it.subjectDesc }.distinct().size }
-    val tests = remember {
-        homeworkList.count { it.notes.contains("interrogaz", ignoreCase = true) }
+fun DashboardScreen(homeworks: List<Homework> = emptyList()) {
+    val tasks = remember(homeworks) { homeworks.sortedBy { it.evtDatetimeBegin } }
+    val subjects = remember(homeworks) { homeworks.mapNotNull { it.subjectDesc }.distinct().size }
+    val tests = remember(homeworks) {
+        homeworks.count { it.notes.contains("interrogaz", ignoreCase = true) }
     }
 
     Box(
@@ -104,7 +104,7 @@ fun DashboardScreen() {
                     DashboardStat(
                         modifier = Modifier.weight(1f),
                         icon = Icons.AutoMirrored.Outlined.Assignment,
-                        value = homeworkList.size.toString(),
+                        value = homeworks.size.toString(),
                         label = "Tasks",
                         container = MaterialTheme.colorScheme.primaryContainer,
                         content = MaterialTheme.colorScheme.onPrimaryContainer
@@ -279,6 +279,6 @@ private fun DashboardTaskRow(task: Homework) {
 @Composable
 private fun DashboardScreenPreview() {
     ClassevivaTheme(dynamicColor = false) {
-        DashboardScreen()
+        DashboardScreen(homeworks = homeworkList)
     }
 }

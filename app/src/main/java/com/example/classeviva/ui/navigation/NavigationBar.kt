@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,7 +53,7 @@ data class BottomScreen(
 )
 
 val navItems = listOf(
-    BottomScreen("home", "Home", Icons.Filled.Home, Icons.Outlined.Home),
+    BottomScreen("agenda", "Agenda", Icons.Filled.Event, Icons.Outlined.Event),
     BottomScreen("dashboard", "Dashboard", Icons.Filled.School, Icons.Outlined.School),
     BottomScreen("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 )

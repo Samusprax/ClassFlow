@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
@@ -55,7 +56,8 @@ import com.example.classeviva.ui.theme.ThemeMode
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onLogout: () -> Unit = {}
 ) {
     var notificationsEnabled by rememberSaveable { mutableStateOf(true) }
     var showAbout by remember { mutableStateOf(false) }
@@ -103,6 +105,21 @@ fun SettingsScreen(
 
             item {
                 ProfileCard()
+            }
+
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                ) {
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                        title = "Logout",
+                        subtitle = "Esci dal tuo account Classeviva",
+                        onClick = onLogout
+                    )
+                }
             }
 
             item {

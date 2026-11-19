@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.classeviva.data.Homework
 import com.example.classeviva.data.homeworkList
 import com.example.classeviva.ui.theme.ClassevivaTheme
 import java.time.LocalDate
@@ -57,12 +58,12 @@ private enum class HomeworkFilter(val label: String) {
 }
 
 @Composable
-fun HomeworkScreen() {
+fun HomeworkScreen(homeworks: List<Homework> = emptyList()) {
     var selectedFilterName by rememberSaveable { mutableStateOf(HomeworkFilter.All.name) }
     val selectedFilter = HomeworkFilter.valueOf(selectedFilterName)
 
-    val tasks = remember(selectedFilter) {
-        homeworkList.filter { task ->
+    val tasks = remember(selectedFilter, homeworks) {
+        homeworks.filter { task ->
             when (selectedFilter) {
                 HomeworkFilter.All -> true
                 HomeworkFilter.Interrogations -> task.notes.contains("interrogaz", ignoreCase = true)
@@ -72,8 +73,8 @@ fun HomeworkScreen() {
     }
 
     val now = remember { LocalDate.now() }
-    val interrogations = homeworkList.count { it.notes.contains("interrogaz", ignoreCase = true) }
-    val nextDate = nextHomeworkDate(homeworkList, now)
+    val interrogations = homeworks.count { it.notes.contains("interrogaz", ignoreCase = true) }
+    val nextDate = nextHomeworkDate(homeworks, now)
 
     Box(
         modifier = Modifier
@@ -106,7 +107,7 @@ fun HomeworkScreen() {
                     StatCard(
                         modifier = Modifier.weight(1f),
                         icon = Icons.AutoMirrored.Outlined.Assignment,
-                        value = homeworkList.size.toString(),
+                        value = homeworks.size.toString(),
                         label = "Assignments"
                     )
                     StatCard(
@@ -346,6 +347,6 @@ private fun EmptyHomeworkState() {
 @Composable
 private fun HomeworkScreenPreview() {
     ClassevivaTheme(dynamicColor = false) {
-        HomeworkScreen()
+        HomeworkScreen(homeworks = homeworkList)
     }
 }

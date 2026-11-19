@@ -1,6 +1,5 @@
 package com.example.classeviva.data
 
-// dati dallapi di classeviva
 data class Homework(
     val evtId: Int,
     val evtCode: String,
@@ -15,6 +14,7 @@ data class Homework(
     val homeworkId: Int?
 )
 
+// Dati di esempio usati solo nelle anteprime Compose.
 val homeworkList = listOf(
     Homework(
         evtId = 1878740,
