@@ -1,0 +1,34 @@
+{
+  "version": 5,
+  "name": "Classeviva2.0",
+  "request": "capiscilo",
+  "target": {
+    "kind": "none"
+  },
+  "stack": "Builder's choice",
+  "status": "needs_you",
+  "note": "Kimi K3.1 Pro (OpenRouter): OpenRouter answered 402: This request requires more credits, or fewer max_tokens. You requested up to 131072 tokens, but can only afford 4000. To increase, visit https://openrouter.ai/settings/credits and upgrade to a paid account. The request was rejected; see the message.",
+  "created_ms": 1795022207109,
+  "updated_ms": 1795022250702,
+  "checks": [],
+  "agent_session": null,
+  "capture_deep": true,
+  "allowed_actions": [],
+  "last_reply": "",
+  "asset_budget_usd": 5.0,
+  "generate_assets": false,
+  "app_in_root": true,
+  "start_files": [
+    ".git",
+    ".gitignore",
+    "README.md",
+    "app",
+    "build.gradle.kts",
+    "gradle",
+    "gradle.properties",
+    "gradlew",
+    "gradlew.bat",
+    "settings.gradle.kts"
+  ],
+  "builder": "Kimi K3.1 Pro (OpenRouter)"
+}
